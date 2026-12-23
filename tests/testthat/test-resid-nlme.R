@@ -123,3 +123,79 @@ test_that("three-level random intercept model", {
   expect_equal(boo$type, "residual")
   expect_equal(boo$.f, mySumm)
 })
+
+# ------------------------------------------------------------------------------
+
+test_that("lme residual bootstrap handles na.omit and na.exclude", {
+  skip_on_cran()
+  set.seed(123)
+  df <- data.frame(
+    id = factor(rep(1:10, each = 5)),
+    x = rnorm(50),
+    y = rnorm(50),
+    unused_na = c(NA, rep(1, 49))
+  )
+  df$y[c(2, 8, 15, 22)] <- NA
+
+  for (na_act in list(na.omit, na.exclude)) {
+    mod <- lme(
+      y ~ x,
+      random = ~ 1 | id,
+      data = df,
+      na.action = na_act,
+      method = "ML"
+    )
+    orig.stats <- mySumm(mod)
+
+    boo <- bootstrap(mod, .f = mySumm, type = "residual", B = nsim)
+
+    expect_equal(class(boo), "lmeresamp")
+    expect_equal(boo$observed, orig.stats)
+    expect_equal(unname(boo$stats$observed), unname(orig.stats))
+    expect_equal(nrow(boo$replicates), nsim)
+    expect_equal(ncol(boo$replicates), length(orig.stats))
+    expect_equal(boo$B, nsim)
+    expect_equal(boo$type, "residual")
+    expect_true(all(vapply(boo$error, is.null, logical(1))))
+  }
+})
+
+# ------------------------------------------------------------------------------
+
+test_that("lme residual bootstrap handles logical subset with NAs", {
+  skip_on_cran()
+  set.seed(456)
+  df <- data.frame(
+    id = factor(rep(1:10, each = 6)),
+    x = rnorm(60),
+    y = rnorm(60)
+  )
+  df$x[c(3, 19, 41)] <- NA
+  df$y[c(7, 25)] <- NA
+
+  for (na_act in list(na.omit, na.exclude)) {
+    mod <- lme(
+      y ~ x,
+      random = ~ 1 | id,
+      data = df,
+      subset = x > 0,
+      na.action = na_act,
+      method = "ML"
+    )
+    cleaned <- .omit_na.lme(mod)
+    expect_equal(nrow(cleaned$data), mod$dims$N)
+    expect_identical(rownames(cleaned$data), rownames(mod$groups))
+
+    orig.stats <- mySumm(mod)
+    boo <- bootstrap(mod, .f = mySumm, type = "residual", B = nsim)
+
+    expect_equal(class(boo), "lmeresamp")
+    expect_equal(boo$observed, orig.stats)
+    expect_equal(unname(boo$stats$observed), unname(orig.stats))
+    expect_equal(nrow(boo$replicates), nsim)
+    expect_equal(ncol(boo$replicates), length(orig.stats))
+    expect_equal(boo$B, nsim)
+    expect_equal(boo$type, "residual")
+    expect_true(all(vapply(boo$error, is.null, logical(1))))
+  }
+})

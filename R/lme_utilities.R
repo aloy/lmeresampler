@@ -47,15 +47,35 @@
 #   return(Z)
 # }
 
+# Strip subsetted and NA-omitted rows from a copy of an lme model so that
+# model$data, model$groups, fitted(), and nlme::getVarCov() stay aligned.
+.omit_na.lme <- function(model) {
+  if (!is.null(model$call$subset)) {
+    sub <- eval(
+      model$call$subset,
+      model$data,
+      environment(formula(model))
+    )
+    if (is.logical(sub)) {
+      sub <- sub | is.na(sub)
+    }
+    model$data <- model$data[sub, , drop = FALSE]
+    model$call$subset <- NULL
+  }
+  if (length(model$na.action) > 0 && is.numeric(model$na.action)) {
+    model$data <- model$data[-as.integer(model$na.action), , drop = FALSE]
+    model$na.action <- NULL
+  }
+  model
+}
+
 # Refit the model
 updated.model <- function(model, new.y = NULL, new.data = NULL) {
+  model <- .omit_na.lme(model)
   # Extract formulas and data
   mod.fixd <- as.formula(model$call$fixed)
   mod.rand <- model$call$random
   mod.data <- model$data
-  if (!is.null(model$na.action) && model$na.action == 8) {
-    mod.data <- na.omit(mod.data)
-  }
 
   if (is.null(new.data)) {
     # Place ystars in data
@@ -121,6 +141,7 @@ refit_lme <- function(ystar = NULL, model, .f) {
 #' @keywords internal
 #' @noRd
 extract_zlist.lme <- function(model) {
+  model <- .omit_na.lme(model)
   level.num <- ncol(model$groups)
   re.form <- formula(model$modelStruct$reStr)
   Z <- purrr::map(seq_along(re.form), function(i) {
