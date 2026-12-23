@@ -43,8 +43,9 @@ parametric_bootstrap.lme <- function(model, .f, B, .refit = TRUE) {
   # Extract fixed effects
   # model.fixef <- nlme::fixef(model)
 
-  ystar <- nlmeU::simulateY(model, nsim = B)
-  row.names(ystar) <- 1:model$dims$N
+  sim_model <- .omit_na.lme(model)
+  ystar <- nlmeU::simulateY(sim_model, nsim = B)
+  row.names(ystar) <- 1:sim_model$dims$N
   ystar <- data.frame(ystar)
 
   if (!.refit) {
@@ -74,7 +75,7 @@ case_bootstrap.lme <- function(
   orig_data = NULL,
   .refit = TRUE
 ) {
-  data <- model$data
+  data <- .omit_na.lme(model)$data
   # data$.id <- seq_len(nrow(data))
   clusters <- c(names(model$groups), ".id")
 

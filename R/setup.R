@@ -192,6 +192,7 @@
 #' @noRd
 #' @importFrom HLMdiag extract_design
 .setup.lme <- function(model, type, reb_type = NULL) {
+  model <- .omit_na.lme(model)
   design <- HLMdiag::extract_design(model)
 
   # Extract marginal means
