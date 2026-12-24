@@ -371,3 +371,27 @@ test_that("two-level random coefficient model with interaction", {
 #   expect_equal(boo$sim, "reb2")
 #   expect_equal(boo$statistic, mySumm)
 # })
+
+test_that("REB draws the residuals of a cluster from one donor cluster", {
+  set.seed(1)
+  d <- data.frame(g = gl(8, 6))
+  # residual spread is 0.01 in half of the clusters and 10 in the other half
+  d$y <- rnorm(8, sd = 20)[d$g] + rnorm(48) * rep(c(0.01, 10), each = 24)
+  m <- lme4::lmer(y ~ 1 + (1 | g), d)
+  l <- nlme::lme(y ~ 1, random = ~ 1 | g, data = d)
+
+  block_sd <- function(ystar, xbeta) {
+    sapply(ystar, function(y) tapply(y - xbeta, d$g, sd))
+  }
+  s <- block_sd(
+    reb_bootstrap(m, .f = lme4::fixef, B = 20, reb_type = 0, .refit = FALSE),
+    predict(m, re.form = NA)
+  )
+  expect_true(mean(s < 0.1) > 0.3)
+
+  s <- block_sd(
+    reb_bootstrap(l, .f = nlme::fixef, B = 20, reb_type = 0, .refit = FALSE),
+    predict(l, level = 0)
+  )
+  expect_true(mean(s < 0.1) > 0.3)
+})
