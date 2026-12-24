@@ -3,8 +3,14 @@ scale_center_ranef <- function(b, vc) {
   S <- (t(u) %*% u) / nrow(u)
   R <- vc
 
-  Ls <- t(chol(S, pivot = TRUE))
-  Lr <- t(chol(R, pivot = TRUE))
+  # chol(pivot = TRUE) factors the permuted matrix; restore the column order
+  unpivoted_chol <- function(m) {
+    ch <- chol(as.matrix(m), pivot = TRUE)
+    ch[, order(attr(ch, "pivot")), drop = FALSE]
+  }
+
+  Ls <- t(unpivoted_chol(S))
+  Lr <- t(unpivoted_chol(R))
   A <- t(Lr %*% solve(Ls))
 
   Uhat <- as.matrix(u %*% A)
