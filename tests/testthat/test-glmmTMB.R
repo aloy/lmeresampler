@@ -130,6 +130,22 @@ test_that("cbind() response requires orig_data (model.frame() mangles it otherwi
   expect_equal(boo$type, "case")
 })
 
+test_that("case bootstrap refits keep prior weights", {
+  skip_on_cran()
+  d <- sleepstudy
+  d$w <- rep(1:10, times = 18)
+  fm <- glmmTMB(Reaction ~ Days + (1 | Subject), data = d, weights = w)
+
+  # without resampling, the refit must reproduce the original estimates
+  boo <- case_bootstrap(
+    model = fm,
+    .f = function(m) fixef(m)$cond,
+    B = 1,
+    resample = c(FALSE, FALSE)
+  )
+  expect_equal(unlist(boo$replicates), boo$observed, tolerance = 1e-4)
+})
+
 # ==============================================================================
 context("unsupported/unimplemented bootstraps (glmmTMB)")
 # ==============================================================================

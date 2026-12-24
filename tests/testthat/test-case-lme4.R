@@ -284,3 +284,53 @@ test_that("three-level poisson regression model", {
 })
 
 # ------------------------------------------------------------------------------
+
+test_that("case bootstrap refits keep prior weights and offset", {
+  # without resampling, every refit must reproduce the original estimates
+  same <- function(m) {
+    boo <- case_bootstrap(
+      m,
+      .f = lme4::fixef,
+      B = 1,
+      resample = c(FALSE, FALSE)
+    )
+    expect_equal(unlist(boo$replicates), boo$observed, tolerance = 1e-4)
+  }
+  d <- lme4::sleepstudy
+  d$w <- rep(1:10, times = 18)
+  cbpp <- lme4::cbpp
+
+  same(lme4::lmer(Reaction ~ Days + (1 | Subject), d, weights = w))
+  same(lme4::glmer(
+    incidence / size ~ period + (1 | herd),
+    data = cbpp,
+    family = binomial,
+    weights = size
+  ))
+  same(lme4::glmer(
+    incidence ~ period + (1 | herd),
+    data = cbpp,
+    family = poisson,
+    offset = log(size)
+  ))
+})
+
+test_that("case bootstrap resamples weights from outside the data with the rows", {
+  d <- lme4::sleepstudy
+  d$w <- seq_len(nrow(d))
+  m <- lme4::lmer(log(Reaction) ~ Days + (1 | Subject), d, weights = d$w)
+  boot <- function(.refit) {
+    set.seed(1)
+    case_bootstrap(
+      m,
+      .f = lme4::fixef,
+      B = 1,
+      resample = c(TRUE, FALSE),
+      orig_data = d,
+      .refit = .refit
+    )
+  }
+  rows <- boot(.refit = FALSE)[[1]]
+  refit <- lme4::lmer(log(Reaction) ~ Days + (1 | Subject), rows, weights = w)
+  expect_equal(unlist(boot(.refit = TRUE)$replicates), lme4::fixef(refit))
+})

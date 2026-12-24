@@ -60,7 +60,40 @@
 }
 
 
+#' Keep the weights and offset arguments of a model in case bootstrap refits
+#'
+#' @description
+#' A model frame holds both as columns \code{(weights)} and \code{(offset)}.
+#' \code{.add_weights_offset()} adds them to \code{orig_data} before the rows
+#' are resampled, and \code{.eval_refit()} passes them to the refit.
+#' @keywords internal
+#' @noRd
+.add_weights_offset <- function(model, data) {
+  for (arg in c("weights", "offset")) {
+    expr <- model@call[[arg]]
+    col <- paste0("(", arg, ")")
+    if (!is.null(expr) && !col %in% names(data)) {
+      data[[col]] <- eval(expr, data, environment(formula(model)))
+    }
+  }
+  data
+}
+
+.eval_refit <- function(call, data, envir = parent.frame()) {
+  for (arg in c("weights", "offset")) {
+    col <- paste0("(", arg, ")")
+    if (col %in% names(data)) {
+      call[[arg]] <- as.name(col)
+    }
+  }
+  eval(call, envir)
+}
+
+
 .resample_refit.cases <- function(model, .f, dat, cluster, resample, .refit) {
+  if (.refit && inherits(model, "merMod")) {
+    dat <- .add_weights_offset(model, dat)
+  }
   resamp_data <- .resamp.cases(dat, cluster, resample)
   error <- NULL
 
@@ -75,7 +108,10 @@
 
     f1 <- factory(
       function(form, resamp_data, reml) {
-        .f(lme4::lmer(formula = form, data = resamp_data, REML = reml))
+        .f(.eval_refit(
+          quote(lme4::lmer(formula = form, data = resamp_data, REML = reml)),
+          resamp_data
+        ))
       }
     )
     tstar <- f1(form, resamp_data, reml)
@@ -98,7 +134,10 @@
 
     f1 <- factory(
       function(form, resamp_data, fam) {
-        .f(lme4::glmer(formula = form, data = resamp_data, family = fam))
+        .f(.eval_refit(
+          quote(lme4::glmer(formula = form, data = resamp_data, family = fam)),
+          resamp_data
+        ))
       }
     )
     tstar <- f1(form, resamp_data, fam)
@@ -108,7 +147,7 @@
     # family, REML, ...) directly, substituting only the resampled data.
     f1 <- factory(
       function(model, resamp_data) {
-        .f(update(model, data = resamp_data))
+        .f(.eval_refit(quote(update(model, data = resamp_data)), resamp_data))
       }
     )
     tstar <- f1(model, resamp_data)
