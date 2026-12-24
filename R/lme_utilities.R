@@ -80,6 +80,11 @@ updated.model <- function(model, new.y = NULL, new.data = NULL) {
   if (is.null(new.data)) {
     # Place ystars in data
     mod.data[, as.character(mod.fixd[[2]])] <- unname(new.y)
+  } else if (inherits(mod.data, "groupedData")) {
+    # lme() may take the grouping from this class, which resampling drops
+    mod.data <- nlme::groupedData(formula(mod.data), as.data.frame(new.data))
+  } else {
+    mod.data <- new.data
   }
 
   # create new lme

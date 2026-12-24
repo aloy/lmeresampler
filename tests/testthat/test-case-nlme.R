@@ -20,6 +20,34 @@ mySumm <- function(.) {
 
 nsim <- 10
 
+test_that("lme and lmer refits of the same case resamples agree", {
+  skip_on_cran()
+  expect_same_refits <- function(...) {
+    for (resample in list(c(TRUE, FALSE), c(FALSE, TRUE), c(TRUE, TRUE))) {
+      boo <- lapply(list(...), function(model) {
+        set.seed(1)
+        case_bootstrap(model, extract_parameters, B = 3, resample = resample)
+      })
+      expect_true(all(boo[[1]]$stats$se > 0))
+      expect_equal(
+        unname(as.matrix(boo[[1]]$replicates)),
+        unname(as.matrix(boo[[2]]$replicates)),
+        tolerance = 1e-4
+      )
+    }
+  }
+
+  expect_same_refits(
+    lme(mathAge11 ~ mathAge8, random = ~ 1 | school, data = jsp728),
+    lme4::lmer(mathAge11 ~ mathAge8 + (1 | school), data = jsp728)
+  )
+  # the groupedData object supplies the grouping factor
+  expect_same_refits(
+    lme(distance ~ age, random = ~1, data = Orthodont),
+    lme4::lmer(distance ~ age + (1 | Subject), data = Orthodont)
+  )
+})
+
 test_that("two-level additive random intercept model", {
   skip_on_cran()
   ## See p. 31 of Goldstein's book
