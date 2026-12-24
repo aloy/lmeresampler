@@ -76,6 +76,15 @@ updated.model <- function(model, new.y = NULL, new.data = NULL) {
   mod.fixd <- as.formula(model$call$fixed)
   mod.rand <- model$call$random
   mod.data <- model$data
+  env <- environment(formula(model))
+  settings <- list(
+    method = model$method,
+    weights = eval(model$call$weights, env)
+  )
+  # not for case resamples: a repeated cluster repeats its time covariate
+  if (is.null(new.data)) {
+    settings$correlation <- eval(model$call$correlation, env)
+  }
 
   if (is.null(new.data)) {
     # Place ystars in data
@@ -90,7 +99,10 @@ updated.model <- function(model, new.y = NULL, new.data = NULL) {
       function(mod.fixd, mod.data, ctrl) {
         do.call(
           "lme",
-          args = list(fixed = mod.fixd, data = mod.data, control = ctrl)
+          args = c(
+            list(fixed = mod.fixd, data = mod.data, control = ctrl),
+            settings
+          )
         )
       }
     )
@@ -101,11 +113,14 @@ updated.model <- function(model, new.y = NULL, new.data = NULL) {
       function(mod.fixd, mod.data, mod.rand, ctrl) {
         do.call(
           "lme",
-          args = list(
-            fixed = mod.fixd,
-            data = mod.data,
-            random = mod.rand,
-            control = ctrl
+          args = c(
+            list(
+              fixed = mod.fixd,
+              data = mod.data,
+              random = mod.rand,
+              control = ctrl
+            ),
+            settings
           )
         )
       }

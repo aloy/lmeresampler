@@ -225,3 +225,31 @@ test_that("three-level random coefficient model with interaction", {
   expect_equal(boo$type, "case")
   expect_equal(boo$.f, mySumm)
 })
+
+test_that("lme refits keep method, weights, and correlation", {
+  d <- lme4::sleepstudy
+  d$w <- rep(1:10, times = 18)
+  m <- nlme::lme(
+    Reaction ~ Days,
+    random = ~ 1 | Subject,
+    data = d,
+    method = "ML",
+    weights = nlme::varFixed(~w),
+    correlation = nlme::corAR1(form = ~ Days | Subject)
+  )
+  # refitting the observed response must reproduce the original model
+  refit <- lmeresampler:::updated.model(m, new.y = d$Reaction)
+
+  expect_equal(refit$method, "ML")
+  expect_equal(nlme::fixef(refit), nlme::fixef(m), tolerance = 1e-4)
+  expect_equal(sigma(refit), sigma(m), tolerance = 1e-4)
+
+  # a subject drawn twice repeats its days, which corAR1() rejects
+  boo <- case_bootstrap(
+    m,
+    .f = nlme::fixef,
+    B = 2,
+    resample = c(TRUE, FALSE)
+  )
+  expect_equal(nrow(boo$replicates), 2)
+})
