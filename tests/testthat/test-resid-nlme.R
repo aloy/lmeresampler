@@ -199,3 +199,12 @@ test_that("lme residual bootstrap handles logical subset with NAs", {
     expect_true(all(vapply(boo$error, is.null, logical(1))))
   }
 })
+
+test_that("scale_center_ranef() gives the target covariance when chol pivots", {
+  set.seed(1)
+  b <- cbind(rnorm(30), rnorm(30, sd = 3))
+  vc <- matrix(c(1, 0.5, 0.5, 9), nrow = 2)
+  u <- as.matrix(lmeresampler:::scale_center_ranef(b, vc))
+
+  expect_equal(unname(crossprod(u) / 30), vc)
+})
