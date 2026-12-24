@@ -268,11 +268,12 @@
   for (i in seq_along(resamp_e_grps)) {
     target_units <- which(units == grps[i])
     donor_units <- which(units == resamp_e_grps[i])
-    estar[target_units] <- sample(
-      estar.vec,
+    # index with sample.int(): sample() on a length-1 block would draw from 1:x
+    estar[target_units] <- estar.vec[donor_units[sample.int(
+      length(donor_units),
       size = length(target_units),
       replace = TRUE
-    )
+    )]]
   }
 
   # since only working with 2-levels models now
@@ -340,11 +341,12 @@
   for (i in seq_along(resamp_e_grps)) {
     target_units <- which(units == grps[i])
     donor_units <- which(units == resamp_e_grps[i])
-    estar[target_units] <- sample(
-      estar.vec,
+    # index with sample.int(): sample() on a length-1 block would draw from 1:x
+    estar[target_units] <- estar.vec[donor_units[sample.int(
+      length(donor_units),
       size = length(target_units),
       replace = TRUE
-    )
+    )]]
   }
 
   # since only working with 2-levels models now
