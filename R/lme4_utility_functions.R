@@ -288,7 +288,10 @@ refit_to_newdf <- function(model, newdata, .f) {
 
     f1 <- factory(
       function(form, newdata, reml) {
-        .f(lme4::lmer(formula = form, data = newdata, REML = reml))
+        .f(.eval_refit(
+          quote(lme4::lmer(formula = form, data = newdata, REML = reml)),
+          newdata
+        ))
       }
     )
     tstar <- f1(form, newdata, reml)
@@ -311,7 +314,10 @@ refit_to_newdf <- function(model, newdata, .f) {
 
     f1 <- factory(
       function(form, newdata, fam) {
-        .f(lme4::glmer(formula = form, data = newdata, family = fam))
+        .f(.eval_refit(
+          quote(lme4::glmer(formula = form, data = newdata, family = fam)),
+          newdata
+        ))
       }
     )
     tstar <- f1(form, newdata, fam)
