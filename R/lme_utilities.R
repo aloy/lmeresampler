@@ -70,7 +70,7 @@
 }
 
 # Refit the model
-updated.model <- function(model, new.y = NULL, new.data = NULL) {
+updated.model <- function(model, new.y = NULL, new.data = NULL, .f = NULL) {
   model <- .omit_na.lme(model)
   # Extract formulas and data
   mod.fixd <- as.formula(model$call$fixed)
@@ -84,53 +84,40 @@ updated.model <- function(model, new.y = NULL, new.data = NULL) {
 
   # create new lme
   ctrl <- nlme::lmeControl(opt = 'optim', returnObject = TRUE)
-
-  if (is.null(mod.rand)) {
-    f1 <- factory(
-      function(mod.fixd, mod.data, ctrl) {
-        do.call(
-          "lme",
-          args = list(fixed = mod.fixd, data = mod.data, control = ctrl)
-        )
-      }
-    )
-    out.lme <- f1(mod.fixd, mod.data, ctrl)
+  apply_f <- if (is.null(.f)) identity else match.fun(.f)
+  lme_args <- if (is.null(mod.rand)) {
+    list(fixed = mod.fixd, data = mod.data, control = ctrl)
   } else {
-    mod.rand <- as.formula(mod.rand)
-    f1 <- factory(
-      function(mod.fixd, mod.data, mod.rand, ctrl) {
-        do.call(
-          "lme",
-          args = list(
-            fixed = mod.fixd,
-            data = mod.data,
-            random = mod.rand,
-            control = ctrl
-          )
-        )
-      }
+    list(
+      fixed = mod.fixd,
+      data = mod.data,
+      random = as.formula(mod.rand),
+      control = ctrl
     )
-    out.lme <- f1(mod.fixd, mod.data, mod.rand, ctrl)
   }
 
-  out.lme
+  f1 <- factory(
+    function(args) {
+      apply_f(do.call("lme", args = args))
+    }
+  )
+
+  f1(lme_args)
 }
 
 
 #' Refitting lme with error catching
 #' @param ystar bootstrapped responses
-#' @param model fitted merMod object
+#' @param model fitted lme object
 #' @param .f function to calc bootstrap stats
 #' @keywords internal
 #' @noRd
 refit_lme <- function(ystar = NULL, model, .f) {
   if (!is.null(ystar)) {
-    refits <- purrr::map(ystar, function(y) {
-      updated.model(model = model, new.y = y)
+    stats <- purrr::map(ystar, function(y) {
+      updated.model(model = model, new.y = y, .f = .f)
     })
   }
-
-  stats <- purrr::map(refits, ~ .f(.x))
 
   list(tstar = stats, warnings = collect_warnings(stats))
 }

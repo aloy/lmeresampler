@@ -297,8 +297,7 @@ refit_to_newdf <- function(model, newdata, .f) {
     #   .f(lme4::lmer(formula = form, data = as.data.frame(x), REML = reml))
     # })
   } else if (inherits(model, "lme")) {
-    tstar <- updated.model(model = model, new.data = newdata)
-    tstar <- .f(tstar)
+    tstar <- updated.model(model = model, new.data = newdata, .f = .f)
   } else if (inherits(model, "glmerMod")) {
     form <- update(model@call$formula, y ~ .)
     y_idx <- colnames(newdata) == getResponseFromFormula(model)

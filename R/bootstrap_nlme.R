@@ -109,7 +109,7 @@ case_bootstrap.lme <- function(
     B,
     .f,
     type = "case",
-    warnings = collect_warnings(.resample_refit.cases)
+    warnings = collect_warnings(tstar)
   )
 }
 

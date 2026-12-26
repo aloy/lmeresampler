@@ -53,6 +53,7 @@
 
   if (is.numeric(t0)) {
     if (length(t0) == 1) {
+      tstar <- tstar[vapply(tstar, is.numeric, FUN.VALUE = logical(1))]
       replicates <- unlist(tstar)
       rep.mean <- mean(replicates)
       se <- sd(replicates)
@@ -82,7 +83,9 @@
     }
   } else {
     if (is.data.frame(t0)) {
-      .ids <- rep(seq_along(tstar), times = vapply(tstar, nrow, FUN.VALUE = 0L))
+      ok <- vapply(tstar, is.data.frame, FUN.VALUE = logical(1))
+      tstar <- tstar[ok]
+      .ids <- rep(unname(which(ok)), times = vapply(tstar, nrow, FUN.VALUE = 0L))
       replicates <- dplyr::bind_rows(tstar) %>% dplyr::mutate(.n = .ids)
     }
     stats <- NULL
