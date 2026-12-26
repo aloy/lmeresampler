@@ -205,6 +205,127 @@ test_that("lme parametric bootstrap handles logical subset with NAs", {
 
 # ------------------------------------------------------------------------------
 
+test_that("lme refits handle failed replicates without passing error strings to .f", {
+  set.seed(101)
+  df <- data.frame(
+    id = factor(rep(1:6, each = 5)),
+    x = rnorm(30),
+    y = rnorm(30)
+  )
+  mod <- lme(y ~ x, random = ~ 1 | id, data = df, method = "ML")
+
+  ystar <- data.frame(
+    X1 = df$y,
+    X2 = rep(Inf, nrow(df)),
+    X3 = df$y
+  )
+
+  refits <- refit_lme(ystar = ystar, model = mod, .f = mySumm)
+  expect_true(is.numeric(refits$tstar[[1]]))
+  expect_true(is.character(refits$tstar[[2]]))
+  expect_true(is.numeric(refits$tstar[[3]]))
+  expect_null(refits$warnings$error[[1]])
+  expect_type(refits$warnings$error[[2]], "character")
+  expect_null(refits$warnings$error[[3]])
+
+  boo <- .bootstrap.completion(
+    mod,
+    tstar = refits$tstar,
+    B = ncol(ystar),
+    .f = mySumm,
+    type = "parametric",
+    warnings = refits$warnings
+  )
+  expect_s3_class(boo, "lmeresamp")
+  expect_equal(boo$B, 3)
+  expect_equal(nrow(boo$replicates), 2)
+  expect_equal(unname(which(!vapply(boo$error, is.null, logical(1)))), 2L)
+  expect_no_error(confint(boo))
+
+  # Scalar and data.frame .f outputs also skip failed replicates
+  scalar_refits <- refit_lme(ystar = ystar, model = mod, .f = stats::sigma)
+  boo_scalar <- .bootstrap.completion(
+    mod,
+    tstar = scalar_refits$tstar,
+    B = ncol(ystar),
+    .f = stats::sigma,
+    type = "parametric",
+    warnings = scalar_refits$warnings
+  )
+  expect_length(boo_scalar$replicates, 2)
+  expect_true(is.numeric(boo_scalar$replicates))
+  expect_false(anyNA(boo_scalar$stats))
+
+  df_summ <- function(.) data.frame(b0 = unname(fixef(.)[1]))
+  df_refits <- refit_lme(ystar = ystar, model = mod, .f = df_summ)
+  boo_df <- .bootstrap.completion(
+    mod,
+    tstar = df_refits$tstar,
+    B = ncol(ystar),
+    .f = df_summ,
+    type = "parametric",
+    warnings = df_refits$warnings
+  )
+  expect_equal(nrow(boo_df$replicates), 2)
+  expect_equal(boo_df$replicates$.n, c(1L, 3L))
+
+  # Warnings emitted during refit or .f are preserved
+  warn_summ <- function(.) {
+    warning("custom refit warning")
+    mySumm(.)
+  }
+  warn_refits <- refit_lme(ystar = ystar["X1"], model = mod, .f = warn_summ)
+  expect_equal(warn_refits$warnings$warning[[1]], "custom refit warning")
+
+  # All failed refits report an informative error
+  all_bad <- refit_lme(
+    ystar = data.frame(X1 = rep(Inf, nrow(df)), X2 = rep(Inf, nrow(df))),
+    model = mod,
+    .f = mySumm
+  )
+  expect_error(
+    .bootstrap.completion(
+      mod,
+      tstar = all_bad$tstar,
+      B = 2,
+      .f = mySumm,
+      type = "parametric",
+      warnings = all_bad$warnings
+    ),
+    "all bootstrap refits failed; first error:"
+  )
+})
+
+test_that("parametric bootstrap on lme skips failed .f calls and records error", {
+  set.seed(202)
+  df <- data.frame(
+    id = factor(rep(1:6, each = 5)),
+    x = rnorm(30),
+    y = rnorm(30)
+  )
+  mod <- lme(y ~ x, random = ~ 1 | id, data = df, method = "ML")
+
+  refit_calls <- 0L
+  orig_y <- as.numeric(nlme::getResponse(mod))
+  flaky_summ <- function(.) {
+    if (!isTRUE(all.equal(as.numeric(nlme::getResponse(.)), orig_y))) {
+      refit_calls <<- refit_calls + 1L
+      if (refit_calls == 2L) {
+        stop("replicate failure")
+      }
+    }
+    mySumm(.)
+  }
+
+  boo <- bootstrap(mod, .f = flaky_summ, type = "parametric", B = 4)
+  expect_s3_class(boo, "lmeresamp")
+  expect_equal(boo$B, 4)
+  expect_equal(nrow(boo$replicates), 3)
+  expect_equal(boo$error[[2]], "replicate failure")
+})
+
+# ------------------------------------------------------------------------------
+
 # test_that("three-level random intercept model",{
 #   rmA <- lme(rv ~ religion + year, random = ~ 1 | district/respond, data = Socatt)
 #
