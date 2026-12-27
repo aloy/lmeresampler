@@ -179,22 +179,23 @@ boo6 <- bootstrap(model = vcmodA, .f = mySumm, type = "wild", B= 100,
 ## Running a bootstrap in parallel via foreach
 library(foreach)
 library(doParallel)
-set.seed(1234)
 numCores <- 2
 
 cl <- makeCluster(numCores, type = "PSOCK") # make a socket cluster
 doParallel::registerDoParallel(cl)          # how the CPU knows to run in parallel
+parallel::clusterSetRNGStream(cl, iseed = 1234) # reproducible streams per worker
 
 b_parallel <- foreach(B = rep(250, 2),
                        .combine = combine_lmeresamp,
-                       .packages = c("lmeresampler", "lme4")) \%dopar\% {
+                       .packages = c("lmeresampler", "lme4"),
+                       .options.snow = list(preschedule = TRUE)) \%dopar\% {
                          bootstrap(vcmodA, .f = fixef, type = "parametric", B = B)
                        }
 stopCluster(cl)
 
 ## Running a bootstrap in parallel via parLapply
 cl <- makeCluster(numCores, type = "PSOCK") # make a socket cluster
-doParallel::registerDoParallel(cl)          # how the CPU knows to run in parallel
+parallel::clusterSetRNGStream(cl, iseed = 1234) # reproducible streams per worker
 
 boot_mod <- function(...) {
   library(lme4)

@@ -338,21 +338,24 @@ With all of this in mind, let's explore an example using `lmeresampler`. Notice 
 library(purrr)
 library(foreach)
 library(doParallel)
-set.seed(1234)
 numCores <- 2
 
 cl <- makeCluster(numCores, type = "PSOCK") # make a socket cluster
 doParallel::registerDoParallel(cl)          # how the CPU knows to run in parallel
+parallel::clusterSetRNGStream(cl, iseed = 1234) # reproducible streams per worker
 clusterCall(cl, function(x) .libPaths(x), .libPaths())
 
 b_parallel2 <- foreach(B = rep(250, 2), 
                        .combine = combine_lmeresamp,
-                       .packages = c("lmeresampler", "lme4")) %dopar% {
+                       .packages = c("lmeresampler", "lme4"),
+                       .options.snow = list(preschedule = TRUE)) %dopar% {
                          bootstrap(vcmodA, .f = fixef, type = "parametric", B = B)
                        }
 
 stopCluster(cl)
 ```
+
+Calling `set.seed()` only seeds the main R session and leaves PSOCK worker processes with unseeded random number generators. Calling `parallel::clusterSetRNGStream(cl, iseed = 1234)` assigns a distinct `L'Ecuyer-CMRG` random number stream to each worker, and passing `.options.snow = list(preschedule = TRUE)` switches `doParallel` from dynamic scheduling (`clusterApplyLB`) to static scheduling (`clusterApply`) so results remain reproducible across repeated runs for a fixed `numCores` even when the number of loop iterations exceeds the number of workers. For reproducibility across different cluster sizes, the `doRNG` package provides the `%dorng%` operator.
 
 Let's compare the runtime of the above `b_parallel2` with the same bootstrap run without parallelization. Note that differences in runtime will be somewhat arbitrary for a small number of resamples (say, 100), and will become more pronounced as the number of resamples increases (to 1000, for example), in favor of the parallelized bootstrap.
 
@@ -361,13 +364,15 @@ system.time(b_nopar  <- bootstrap(vcmodA, .f = fixef, type = "parametric", B = 5
 
 numCores <- 2
 cl <- makeCluster(numCores, type = "PSOCK")
-doParallel::registerDoParallel(cl) 
+doParallel::registerDoParallel(cl)
+parallel::clusterSetRNGStream(cl, iseed = 1234)
 clusterCall(cl, function(x) .libPaths(x), .libPaths())
 
 system.time({
   b_parallel2 <- foreach(B = rep(2500, 2), 
                          .combine = combine_lmeresamp,
-                         .packages = c("lmeresampler", "lme4", "purrr", "dplyr")) %dopar% {
+                         .packages = c("lmeresampler", "lme4", "purrr", "dplyr"),
+                         .options.snow = list(preschedule = TRUE)) %dopar% {
                            bootstrap(vcmodA, .f = fixef, type = "parametric", B = B)
                          }
 })
